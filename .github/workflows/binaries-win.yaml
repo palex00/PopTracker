@@ -1,0 +1,125 @@
+name: Build Win Binaries
+
+# Windows-only copy of binaries.yaml that only runs when started manually
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build'
+        required: true
+        default: 'master'
+
+permissions:
+  contents: read
+
+env:
+  ADVANCECOMP_URL: 'https://github.com/amadvance/advancecomp/releases/download/v2.6/advancecomp-2.6-windows-x64.zip'
+  ADVANCECOMP_HASH: '39478e2810d2e6fecea321d11a8e8aad678e9e52f83c684d85dcb70342607704'
+  JQ_WIN64_URL: 'https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-win64.exe'
+  JQ_WIN64_HASH: 'a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627'
+
+jobs:
+  build-msys:
+    runs-on: windows-latest
+
+    steps:
+    - name: Set env
+      shell: bash
+      run: |
+        echo "UNAME=win64" >> $GITHUB_ENV
+    - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884  # v2.32.0
+      timeout-minutes: 5
+      with:
+        update: true
+        cache: false
+        install: >-
+          base-devel
+          coreutils
+          make
+          mingw-w64-x86_64-toolchain
+          autoconf-wrapper
+          mingw-w64-x86_64-autotools
+          mingw64/mingw-w64-x86_64-SDL2
+          mingw64/mingw-w64-x86_64-SDL2_image
+          mingw64/mingw-w64-x86_64-SDL2_ttf
+          mingw64/mingw-w64-x86_64-freetype
+          mingw64/mingw-w64-x86_64-openssl
+          mingw64/mingw-w64-x86_64-gtest
+          mingw64/mingw-w64-x86_64-meson
+          p7zip
+          wget
+    - name: Install advzip and jq
+      shell: msys2 {0}
+      run: |
+        # TODO: switch back to msys packages once we switch to ucrt
+        wget -O advancecomp.zip \
+          "${ADVANCECOMP_URL}"
+        echo "${ADVANCECOMP_HASH} advancecomp.zip" | sha256sum -c
+        wget -O jq.exe \
+          "${JQ_WIN64_URL}"
+        echo "${JQ_WIN64_HASH} jq.exe" | sha256sum -c
+        mkdir -p "$HOME/.local/bin"
+        7z e "-o$HOME/.local/bin" advancecomp.zip '*.exe'
+        mv jq.exe "$HOME/.local/bin/"
+    - uses: actions/checkout@v7.0.1
+      with:
+        ref: ${{ inputs.ref }}
+        submodules: recursive
+    - name: Build libs
+      shell: msys2 {0}
+      run: |
+        mkdir -p win32-lib-src
+        cd win32-lib-src
+        ../win32/native-compile-libs-win32.sh
+    - name: Uninstall system libs
+      shell: msys2 {0}
+      run: |
+          pacman -R --noconfirm mingw-w64-x86_64-SDL2 mingw-w64-x86_64-SDL2_image mingw-w64-x86_64-SDL2_ttf
+    - name: Build RELEASE
+      shell: msys2 {0}
+      run: |
+        GCC_ARCH=$(gcc -dumpmachine | sed "s/-.*$//")
+        meson setup build \
+          -Dcpp_args="-I$(realpath ./win32-lib/$GCC_ARCH/include)" \
+          -Dcpp_link_args="-L$(realpath ./win32-lib/$GCC_ARCH/lib) -lpng -ljpeg -limm32 -lwinmm -lversion"
+        meson compile -v -C build
+    - name: Run tests
+      shell: msys2 {0}
+      run: |
+        meson test -C build
+    - name: Download Updater
+      shell: msys2 {0}
+      env:
+        UPDATER_VERSION: 'v0.2.0'
+        UPDATER_OS: ${{ runner.os }}
+        UPDATER_ARCH: ${{ runner.arch }}
+        UPDATER_ZIP_HASH: 'b67945e229c05e15eee4665b145921cfa20d4a9605bc41f936ad38143bb57285'
+      run: |
+        wget -O updater.zip \
+          "https://github.com/black-sliver/PopUpdater/releases/download/${UPDATER_VERSION}/PopUpdater_${UPDATER_VERSION}_${UPDATER_OS}-${UPDATER_ARCH}.zip"
+        echo "${UPDATER_ZIP_HASH} updater.zip" | sha256sum -c
+        7z e -obuild/ updater.zip
+    - name: Build DIST # this builds a release ZIP
+      shell: msys2 {0}
+      run: |
+        export PATH="$PATH:$HOME/.local/bin"  # advzip
+        meson compile -C build package
+    - name: Store DIST
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        path: dist/*
+        archive: false
+        if-no-files-found: error
+    - name: Build DEBUG
+      shell: msys2 {0}
+      run: |
+        meson setup --reconfigure --buildtype debugoptimized -Doptimization=g build
+        meson compile -C build
+        7z a -mx=9 dist/poptracker-${{ env.UNAME }}-debug.zip build/poptracker.exe
+    - name: Store DEBUG
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        path: dist/poptracker-${{ env.UNAME }}-debug.zip
+        archive: false
+        if-no-files-found: error
