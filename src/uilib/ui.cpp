@@ -256,7 +256,7 @@ bool Ui::render()
                     EVENT_LOCK(this);
                     int x = ev.wheel.x * 48;
                     int y = ev.wheel.y * 48;
-                    unsigned mod = 0;
+                    const unsigned mod = SDL_GetModState() & (KMOD_CTRL | KMOD_SHIFT | KMOD_GUI);
                     auto winIt = _windows.find(ev.motion.windowID);
                     if (winIt != _windows.end()) {
                         winIt->second->onScroll.emit(winIt->second, x, y, mod);

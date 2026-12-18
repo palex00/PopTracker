@@ -60,6 +60,16 @@ public:
     static std::map<Highlight, Color> HighlightColors;
     static bool SplitRects;
 
+    static constexpr float MIN_LOCATION_SCALE = 0.1f;
+    static constexpr float MAX_LOCATION_SCALE = 10.0f;
+
+    static bool ScaleLocationsWithZoom; ///< If true, locations grow and shrink with the map's zoom level
+    static float LocationScale; ///< User-defined size factor for locations on all maps
+
+    /// Make locations on all maps one step bigger (direction > 0) or smaller (direction < 0)
+    static void stepLocationScale(int direction);
+    static void resetLocationScale() { LocationScale = 1.0f; }
+
 protected:
     int _absX=0;
     int _absY=0;
@@ -91,8 +101,8 @@ private:
     /// Calling while .width or .height of size or autoSize is <1 is undefined.
     void calculateSrcAndDst(int offX, int offY, bool clip, float& baseScale, SDL_Rect& srcRect,
         SDL_FRect& dstRect) const;
-    static void calculateLocationScreenRect(const Point& pos, const SDL_Rect& srcRect, const SDL_FRect& dstRect,
-        float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, int& borderSize);
+    void calculateLocationScreenRect(const Point& pos, const SDL_Rect& srcRect, const SDL_FRect& dstRect,
+        float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, int& borderSize) const;
 };
 
 } // namespace Ui

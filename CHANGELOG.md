@@ -1,5 +1,12 @@
 # PopTracker Changelog
 
+## Unreleased
+
+* App Features
+  * Map locations now scale with the map when zooming:
+    change `"scale_map_locations_with_zoom": true` to `false` in PopTracker.json for the old behavior
+  * Ctrl + mouse wheel changes the size of map locations, Ctrl + middle click resets it
+
 ## v0.36.0
 
 * App Features

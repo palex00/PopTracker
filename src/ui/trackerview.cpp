@@ -1045,9 +1045,18 @@ bool TrackerView::addLayoutNode(Container* container, const LayoutNode& node, si
                     delete tmp;
                 }};
                 assert(_mapTooltip); // silence cppcheck
+                // the tooltip covers the hovered location, so it has to handle changing the location size as well
+                _mapTooltip->onScroll += { this, [](void*, int, const int scrollY, const unsigned mod) {
+                    if (mod & KMOD_CTRL)
+                        MapWidget::stepLocationScale(scrollY);
+                }};
                 _mapTooltip->onClick += { this, [this](void*, int x, int y, int btn) {
                     if (!_mapTooltip)
                         return;
+                    if (btn == MouseButton::BUTTON_MIDDLE && (SDL_GetModState() & KMOD_CTRL)) {
+                        MapWidget::resetLocationScale();
+                        return;
+                    }
                     // right click in a corner or on the first label clears all checks
                     if (btn != MouseButton::BUTTON_RIGHT) return;
                     int x1 = 4;

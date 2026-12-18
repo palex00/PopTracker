@@ -9,6 +9,8 @@ namespace Ui {
 static constexpr float ZOOM_IN_FACTOR = 1.25f;
 static constexpr float ZOOM_OUT_FACTOR = 0.8f;
 static constexpr float MAX_ZOOM = 1000.0f;
+static constexpr float LOCATION_SCALE_STEP = 1.25f;
+static constexpr float MAX_LOCATION_SCREEN_SIZE = 8192.0f; // avoid overflows in software rendering
 
 #define _DEFAULT_STATE_COLORS { \
     /* done */ \
@@ -85,6 +87,8 @@ Widget::Color MapWidget::StateColors[] = _DEFAULT_STATE_COLORS;
 std::map<Highlight, Widget::Color> MapWidget::HighlightColors = DEFAULT_HIGHLIGHT_COLORS;
 
 bool MapWidget::SplitRects = true;
+bool MapWidget::ScaleLocationsWithZoom = true;
+float MapWidget::LocationScale = 1.0f;
 
 
 MapWidget::MapWidget(int x, int y, int w, int h, const char* path)
@@ -202,15 +206,24 @@ void MapWidget::connectSignals()
     }};
 
     this->onClick += { this, [this](void*, int, int, int button) {
-        // Middle click resets zoom and pan
-        if (button == MouseButton::BUTTON_MIDDLE) {
+        if (button == MouseButton::BUTTON_MIDDLE && (SDL_GetModState() & KMOD_CTRL)) {
+            // Ctrl + middle click resets location size
+            resetLocationScale();
+        } else if (button == MouseButton::BUTTON_MIDDLE) {
+            // Middle click resets zoom and pan
             _zoom = 1.0f;
             _panX = 0.0f;
             _panY = 0.0f;
         }
     }};
 
-    this->onScroll += { this, [this](void*, int, const int scrollY, unsigned) {
+    this->onScroll += { this, [this](void*, int, const int scrollY, const unsigned mod) {
+        // Ctrl + scroll changes location size instead of zoom
+        if (mod & KMOD_CTRL) {
+            stepLocationScale(scrollY);
+            return;
+        }
+
         // scrollY > 0 = scroll up = zoom in
         // scrollY < 0 = scroll down = zoom out
 
@@ -510,14 +523,20 @@ void MapWidget::calculateSrcAndDst(const int offX, const int offY, const bool cl
 }
 
 void MapWidget::calculateLocationScreenRect(const Point& pos, const SDL_Rect& srcRect, const SDL_FRect& dstRect,
-    const float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, int& borderSize)
+    const float baseScale, int& innerX, int& innerY, int& innerW, int& innerH, int& borderSize) const
 {
-    // Location icon size in screen space (fixed size, independent of zoom)
-    innerW = static_cast<int>(lround(static_cast<float>(pos.size) / baseScale));
-    innerH = static_cast<int>(lround(static_cast<float>(pos.size) / baseScale));
+    // Location icon size in screen space
+    const auto size = static_cast<float>(pos.size);
+    float locationScale = LocationScale / baseScale;
+    if (ScaleLocationsWithZoom)
+        locationScale *= _zoom;
+    if (size * locationScale > MAX_LOCATION_SCREEN_SIZE)
+        locationScale = MAX_LOCATION_SCREEN_SIZE / size;
+    innerW = static_cast<int>(lround(size * locationScale));
+    innerH = innerW;
     if (innerW < 1) innerW = 1;
     if (innerH < 1) innerH = 1;
-    borderSize = static_cast<int>(lround(pos.borderThickness / baseScale));
+    borderSize = static_cast<int>(lround(pos.borderThickness * locationScale));
     if (borderSize < 1 && pos.borderThickness > 0)
         borderSize = 1;
 
@@ -525,6 +544,18 @@ void MapWidget::calculateLocationScreenRect(const Point& pos, const SDL_Rect& sr
     const float scale = static_cast<float>(dstRect.w) / static_cast<float>(srcRect.w);
     innerX = static_cast<int>(static_cast<float>(pos.x - srcRect.x) * scale) + dstRect.x - innerW / 2;
     innerY = static_cast<int>(static_cast<float>(pos.y - srcRect.y) * scale) + dstRect.y - innerH / 2;
+}
+
+void MapWidget::stepLocationScale(const int direction)
+{
+    if (direction == 0)
+        return;
+    float newScale = direction > 0 ? LocationScale * LOCATION_SCALE_STEP : LocationScale / LOCATION_SCALE_STEP;
+    if (newScale > 0.99f && newScale < 1.01f)
+        newScale = 1.0f; // avoid accumulating rounding errors
+    // ignore the step instead of clamping, so that stepping back ends up at exactly 1.0 again
+    if (newScale >= MIN_LOCATION_SCALE && newScale <= MAX_LOCATION_SCALE)
+        LocationScale = newScale;
 }
 
 void MapWidget::addLocation(const std::string& id, Point&& point)

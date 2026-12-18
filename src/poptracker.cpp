@@ -1,4 +1,6 @@
 #include "poptracker.h"
+#include <algorithm>
+#include <cmath>
 #include <luaglue/lua_include.h>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
@@ -340,6 +342,15 @@ PopTracker::PopTracker([[maybe_unused]] int argc, [[maybe_unused]] char** argv, 
 
     if (_config["split_map_locations"].is_boolean())
         Ui::MapWidget::SplitRects = _config["split_map_locations"];
+
+    if (_config["scale_map_locations_with_zoom"].is_boolean())
+        Ui::MapWidget::ScaleLocationsWithZoom = _config["scale_map_locations_with_zoom"];
+    else
+        _config["scale_map_locations_with_zoom"] = Ui::MapWidget::ScaleLocationsWithZoom;
+
+    if (_config["map_location_scale"].is_number())
+        Ui::MapWidget::LocationScale = std::clamp(_config["map_location_scale"].get<float>(),
+                Ui::MapWidget::MIN_LOCATION_SCALE, Ui::MapWidget::MAX_LOCATION_SCALE);
 
     if (_config["override_rule_exec_limit"].is_number_unsigned()) {
         if (_config["override_rule_exec_limit"] > std::numeric_limits<int>::max())
@@ -1636,6 +1647,8 @@ void PopTracker::toggleAlwaysOnTop()
 bool PopTracker::saveConfig()
 {
     bool res = true;
+    // this is changed directly by the map widgets; round it to get a readable number
+    _config["map_location_scale"] = std::round(Ui::MapWidget::LocationScale * 1000.0) / 1000.0;
     if (_oldConfig != _config) {
         auto configDir = getConfigPath(APPNAME, "", _isPortable);
         fs::create_directories(configDir);

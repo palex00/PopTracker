@@ -13,8 +13,9 @@ public:
     ScrollVBox(int x, int y, int w, int h)
         : Container(x,y,w,h)
     {
-        onScroll += {this, [this](void*, int x, int y, unsigned) {
-            scrollBy(x, y);
+        onScroll += {this, [this](void*, int x, int y, unsigned mod) {
+            if (!(mod & KMOD_CTRL)) // Ctrl + scroll is not a regular scroll
+                scrollBy(x, y);
         }};
     }
 

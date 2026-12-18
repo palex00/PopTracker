@@ -87,6 +87,20 @@ Colors can be customized by following instructions on
 
 Press Ctrl+P to switch between "mixed" and "split" map location colors.
 
+## Map Controls
+
+| Input               | Function                                                |
+|---------------------|---------------------------------------------------------|
+| Mouse wheel         | Zoom the map.                                           |
+| Left click + drag   | Move the map while zoomed in.                           |
+| Middle click        | Reset map zoom and position.                            |
+| Ctrl + mouse wheel  | Change the size of locations on all maps.               |
+| Ctrl + middle click | Reset the size of locations to the default of the pack. |
+
+By default, locations grow and shrink with the map when zooming. To always
+display them at the same size, close PopTracker and set
+`"scale_map_locations_with_zoom"` to `false` in `PopTracker.json`.
+
 ## Auto-tracking
 
 ### SNES Games

@@ -31,6 +31,7 @@ test_common_src = common_src + embed_lib_src + files(
     'jsonutil/test_commasplit.cpp',
     'lib/test_lua.cpp',
     'ui/test_item_render.cpp',
+    'ui/test_mapwidget.cpp',
     'ui/test_packimagefuture.cpp',
     'ui/test_trackerview_makeitem.cpp',
     'uilib/test_assetimagefuture.cpp',
