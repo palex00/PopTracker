@@ -41,8 +41,9 @@ jobs:
           autoconf-wrapper
           mingw-w64-x86_64-autotools
           mingw-w64-x86_64-sdl2-compat
-          mingw-w64-x86_64-sdl2-image
-          mingw-w64-x86_64-sdl2-ttf
+          mingw-w64-x86_64-libjpeg-turbo
+          mingw-w64-x86_64-libpng
+          mingw-w64-x86_64-libwebp
           mingw64/mingw-w64-x86_64-freetype
           mingw64/mingw-w64-x86_64-openssl
           mingw64/mingw-w64-x86_64-gtest
@@ -75,7 +76,7 @@ jobs:
     - name: Uninstall system libs
       shell: msys2 {0}
       run: |
-          pacman -R --noconfirm mingw-w64-x86_64-sdl3 mingw-w64-x86_64-sdl2-compat mingw-w64-x86_64-sdl2-image mingw-w64-x86_64-sdl2-ttf
+          pacman -R --noconfirm mingw-w64-x86_64-sdl3 mingw-w64-x86_64-sdl2-compat
     - name: Build RELEASE
       shell: msys2 {0}
       run: |
