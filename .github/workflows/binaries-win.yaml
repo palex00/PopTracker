@@ -67,6 +67,16 @@ jobs:
       with:
         ref: ${{ inputs.ref }}
         submodules: recursive
+    - name: Backport OpenSSL 4 fix # only for versions that don't have it yet, i.e. up to v0.36.0
+      shell: bash
+      run: |
+        export MSYS_NO_PATHCONV=1
+        FILE=lib/asio/include/asio/ssl/impl/rfc2818_verification.ipp
+        git fetch --no-tags --no-recurse-submodules --depth=2 https://github.com/black-sliver/PopTracker.git e296015e9ee78460f791d1ccceb106bcdad11dae
+        if [ "$(git rev-parse "HEAD:$FILE")" = "$(git rev-parse "FETCH_HEAD^:$FILE")" ]; then
+          echo "Applying OpenSSL 4 fix"
+          git checkout FETCH_HEAD -- "$FILE"
+        fi
     - name: Build libs
       shell: msys2 {0}
       run: |
